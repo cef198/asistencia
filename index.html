@@ -531,12 +531,32 @@ function pantallaHistorial() {
   setHeader(S.prop.nombre, 'Clases cargadas', dibujarClase);
   spinner();
   api('apiHistorial', S.codigo, S.prop.nombre).then(function (lista) {
-    view.innerHTML = lista.length ? '<div class="small muted">Tocá una fecha para corregirla.</div><div class="lista">' + lista.map(function (c) {
-      return '<button class="item" style="border-color:' + (c.estado === 'DICTADA' ? 'var(--ok-line)' : '#b0b8c4') + '" data-f="' + c.fecha + '">' +
+    view.innerHTML = lista.length ? '<div class="small muted">Tocá una fecha para corregirla, o 🗑️ para borrarla.</div><div class="lista">' + lista.map(function (c) {
+      return '<div class="item" style="padding:0;border-color:' + (c.estado === 'DICTADA' ? 'var(--ok-line)' : '#b0b8c4') + '">' +
+        '<button data-f="' + c.fecha + '" style="flex:1;display:flex;align-items:center;gap:8px;text-align:left;background:none;padding:10px 12px">' +
         '<span class="n">' + fLarga(c.fecha) + '<br><span class="small muted" style="font-weight:400">' + esc(estadoTxt(c.estado)) + (c.tema ? ' · ' + esc(c.tema) : '') + (S.equipo && c.tomadaPor ? ' · ' + esc(c.tomadaPor) : '') + '</span></span>' +
-        (c.estado === 'DICTADA' ? '<span class="pill p-ok">' + c.presentes + ' pres.</span>' : '') + '</button>';
+        (c.estado === 'DICTADA' ? '<span class="pill p-ok">' + c.presentes + ' pres.</span>' : '') + '</button>' +
+        '<button data-borrar="' + c.fecha + '" aria-label="Borrar" style="background:#fdecea;color:var(--bad);font-size:20px;padding:0 16px;border-left:1px solid var(--line);align-self:stretch">🗑️</button></div>';
     }).join('') + '</div>' : '<div class="card muted">Todavía no hay clases cargadas.</div>';
     view.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { pantallaClase(b.dataset.f); }; });
+    view.querySelectorAll('[data-borrar]').forEach(function (b) {
+      b.onclick = function () {
+        var f = b.dataset.borrar;
+        if (!b.dataset.ok) {   // primer toque: pide confirmar
+          b.dataset.ok = '1'; b.textContent = '¿Borrar?'; b.style.fontSize = '13px'; b.style.fontWeight = '800';
+          b.style.background = 'var(--bad)'; b.style.color = '#fff';
+          setTimeout(function () { if (b.isConnected && b.dataset.ok) { delete b.dataset.ok; b.textContent = '🗑️'; b.style.fontSize = '20px'; b.style.background = '#fdecea'; b.style.color = 'var(--bad)'; } }, 4000);
+          return;
+        }
+        spinner();
+        api('apiBorrarClase', S.codigo, S.prop.nombre, f).then(function () {
+          toast('Se borró la carga del ' + fCorta(f));
+          if (f < hoy() && (S.prop.sinRegistrar || []).indexOf(f) < 0) (S.prop.sinRegistrar = S.prop.sinRegistrar || []).push(f);
+          if (S.fecha === f) S.previa = null;
+          pantallaHistorial();
+        }).catch(function (e) { view.innerHTML = '<div class="banner bad">' + esc(errMsg(e)) + '</div>'; });
+      };
+    });
   }).catch(function (e) { view.innerHTML = '<div class="banner bad">' + esc(errMsg(e)) + '</div>'; });
 }
 
